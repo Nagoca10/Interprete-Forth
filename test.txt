@@ -1,0 +1,185 @@
+>>> from forth import interpret
+
+#Pruebas de operaciones aritmeticas y errores de pila y división
+>>> interpret('2 -3 + . 7 8 * . 4 5 - . 9 4 / . 2 5 mod . . .')
+-1
+56
+-1
+2
+2
+Error: Pila buida
+
+>>> interpret('2 3 + . -7 -8 * . -4 5 - . 9 -4 / . -2 5 mod .')
+5
+56
+-9
+-3
+3
+
+>>> interpret('2 + .')
+Error: Pila buida
+
+>>> interpret('2 3 7 8 4 5 -9 4 5 .s + + + + + .s 0 /')
+[2, 3, 7, 8, 4, 5, -9, 4, 5]
+[2, 3, 7, 17]
+Error: No es pot dividir entre zero
+
+
+#Pruebas de operadores relacionales
+>>> interpret('1 2 < . 2 1 < . 2 2 < .')
+-1
+0
+0
+
+>>> interpret('1 2 > . 2 1 > . 2 2 > .')
+0
+-1
+0
+
+>>> interpret('-2 2 <> . 2 2 <> .')
+-1
+0
+
+>>> interpret('-2 2 = . 2 2 = .')
+0
+-1
+
+>>> interpret('1 2 <= . 2 1 <= . 2 2 <= .')
+-1
+0
+-1
+
+>>> interpret('1 2 >= . 2 1 >= . 2 2 >= .')
+0
+-1
+-1
+
+#Pruebas de operadores booleanos
+>>> interpret('1 2 = 3 4 <= or . 1 2 <> 3 4 = or .')
+-1
+-1
+
+>>> interpret('1 2 = 3 4 >= or . 2 2 = 3 3 = or .')
+0
+-1
+
+>>> interpret('1 2 < 3 4 < and . 1 2 = 3 4 = and .')
+-1
+0
+
+>>> interpret('1 2 <> 3 4 = and . 1 2 > 3 4 <= and .')
+0
+0
+
+>>> interpret('1 2 = not . 6 2 > not .')
+-1
+0
+
+>>> interpret('1 2 = 3 4 <= or 9 9 <= and 3 3 <> or  9 11 >= and 6 -2 < or not .')
+-1
+
+
+#Pruebas de errores de sintaxi
+>>> interpret(' 2 1 < if 0 else -1 endif .')
+3 errors de sintaxi.
+(root (expr 2) (expr 1) (expr (exprBooleana <)) if (expr 0) else (expr -1) endif (expr .) <EOF>)
+
+>>> interpret('')
+1 errors de sintaxi.
+root
+
+>>> interpret('(Esto no es valido, el programa tiene que tener al menos una funcion o expresión)')
+1 errors de sintaxi.
+root
+
+>>> interpret('3 4 recurse')
+1 errors de sintaxi.
+(root (expr 3) (expr 4) recurse <EOF>)
+
+>>> interpret(': mul2 dup if 2 * ; 3 mul2 .')
+1 errors de sintaxi.
+(root (func : mul2 (exprFuncio (expr dup)) if (exprFuncio (expr 2)) (exprFuncio (expr *)) ;) (expr 3) (expr mul2) (expr .) <EOF>)
+
+
+#Pruebas de otros errores que pueden suceder y el programa no peta
+>>> interpret('3 4 max .')
+Error inesperat a l'execusió: 'max'
+
+>>> interpret(':fun dup 0 > if 1 - recurse endif; 1000000 fun')
+Error inesperat a l'execusió: maximum recursion depth exceeded
+
+
+#Prueba de comentarios
+>>> interpret('2 3 (prueba de los comentarios) + .')
+5
+
+
+#Pruebas de modificación de pila
+>>> interpret('1 2 3 4 5 swap .s')
+[1, 2, 3, 5, 4]
+
+>>> interpret('1 2 3 4 5 2swap .s')
+[1, 4, 5, 2, 3]
+
+>>> interpret('5 6 7 8 2dup .s ')
+[5, 6, 7, 8, 7, 8]
+
+>>> interpret('5 6 7 8 dup .s')
+[5, 6, 7, 8, 8]
+
+>>> interpret('4 5 6 over .s 7 over .s')
+[4, 5, 6, 5]
+[4, 5, 6, 5, 7, 5]
+
+>>> interpret('4 5 6 7 8 2over .s')
+[4, 5, 6, 7, 8, 5, 6]
+
+>>> interpret('-1 -2 -3 -4 rot .s drop .s 2drop .s')
+[-1, -3, -4, -2]
+[-1, -3, -4]
+[-1]
+
+
+#Pruebas con programas mas complejos
+>>> data = '\n'.join([
+... ': triple 3 * ;',
+... '4 triple .'
+... ])
+>>> interpret(data)
+12
+
+>>> data = '\n'.join([
+... ': evenList dup 0 > if 1 - recurse dup 2 + endif;',
+... '10 evenList .s'
+... ])
+>>> interpret(data)
+[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+
+>>> data = '\n'.join([
+... ': max3 2dup > if swap endif rot 2dup > if swap endif ;',
+... '5 4 3 max3 . 3 5 4 max3 . 5 3 4 max3 .'
+... ])
+>>> interpret(data)
+5
+5
+5
+
+#(dado una lista y un numero de elementos calcular la suma)
+>>> data = '\n'.join([
+... ': sumaN dup 1 > if swap rot + swap 1 - recurse else drop endif;',
+... '1 4 2 3 7 -2 8 -3 8 sumaN .'
+... ])
+>>> interpret(data)
+20
+
+
+#Pruebas encadenar funciones con recurse 
+#(sumatorio de i = 0 a n (i * n + 1 - i)) con varios recurse
+>>> data = '\n'.join([
+... ': sumaN dup 1 > if swap rot + swap 1 - recurse 1 + else endif;',
+... ': listN dup 1 > if 1 - recurse dup 1 + endif;',
+... ': sumatorio dup 1 > if 1 - recurse listN dup 1 <> if dup 1 + sumaN else 1 endif 1 + endif;',
+... '5 sumatorio swap .'
+... ])
+>>> interpret(data)
+35
